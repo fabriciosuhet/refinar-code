@@ -1,0 +1,159 @@
+===== MENSAGEM 1 DE 4 =====
+
+REQ-2026-043, versão 1: tasks de SQL
+
+````
+### TASK-01: Adicionar coluna `Observacao` em `Pedidos`
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** SQL
+- **Depende de:** Nenhuma
+- **O que fazer:**
+  - Criar a propriedade `public string? Observacao { get; private set; }` em `Pedido`.
+  - Mapear com `HasMaxLength(500)`, sem `IsRequired`.
+  - Gerar a migration `AddObservacaoPedido`: coluna `Observacao` `varchar(500)`, aceita nulo, charset `utf8mb4`, com `DropColumn` no `Down`.
+- **Onde mexer:**
+  - `Core/Entities/Pedido.cs`: propriedades (linhas 7-14)
+  - `Infrastructure/Configuration/PedidoConfiguration.cs`: método `Configure`, junto de `MotivoDevolucao`
+  - `Infrastructure/Migrations/<timestamp>_AddObservacaoPedido.cs` (novo)
+  - `Infrastructure/Migrations/GerenciadorDePedidosDbContextModelSnapshot.cs`: atualizado pelo EF
+- **Critérios de aceite:**
+  - A migration contém somente a inclusão da coluna `Observacao` em `Pedidos`.
+  - Em MySQL com pedidos existentes, `Up` e `Down` rodam sem erro, e os pedidos antigos ficam com `Observacao` nula.
+  - `dotnet build` passa.
+````
+
+===== MENSAGEM 2 DE 4 =====
+
+REQ-2026-043, versão 1: tasks de .NET
+
+````
+### TASK-02: Receber, validar e gravar a observação na criação
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** .NET
+- **Depende de:** TASK-01
+- **O que fazer:**
+  - Adicionar `string? Observacao = null` como último parâmetro de `CreatePedidoCommand`.
+  - Adicionar `string? observacao = null` como último parâmetro do construtor público de `Pedido`. Gravar o texto com `Trim()`, ou `null` se vier nulo, vazio ou só com espaços.
+  - No validator, recusar a observação cujo tamanho após `Trim()` passe de 500 (D2), com a mensagem "A observação do pedido não pode exceder 500 caracteres.". Valor nulo é válido.
+  - No handler, passar `request.Observacao` ao criar o `Pedido`. O controller não muda.
+- **Onde mexer:**
+  - `Application/Commands/CreatePedido/CreatePedidoCommand.cs`
+  - `Application/Commands/CreatePedido/CreatePedidoCommandHandler.cs`: linha 39
+  - `Application/Validators/CreatePedidoCommandValidator.cs`: construtor
+  - `Core/Entities/Pedido.cs`: construtor público (linhas 22-27)
+- **Critérios de aceite:**
+  - `POST /api/pedido` sem o campo, com `null`, com `""` ou só com espaços responde 201 e grava `NULL`.
+  - `"  Entregar à tarde  "` é gravado como `"Entregar à tarde"`.
+  - 500 caracteres após o `Trim` respondem 201. Com 501, a resposta é 400 com a mensagem em `errors`, e nenhum pedido é criado.
+  - Os testes existentes compilam sem alteração.
+````
+
+````
+### TASK-03: Devolver a observação nas consultas
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** .NET
+- **Depende de:** TASK-01
+- **O que fazer:**
+  - Adicionar `string? Observacao` em `PedidoResponseDTO` e preenchê-lo em `ToResponseDto`.
+  - Adicionar `string? Observacao = null` como último parâmetro de `PedidoViewModel` e preenchê-lo na listagem.
+- **Onde mexer:**
+  - `Core/DTOs/PedidoResponseDTO.cs`
+  - `Application/Mappings/PedidoMappingExtensions.cs`: método `ToResponseDto` (linhas 30-50)
+  - `Application/Models/PedidoViewModel.cs`
+  - `Application/Queries/GetAllPedidos/GetAllPedidosQueryHandler.cs`: linha 33
+- **Critérios de aceite:**
+  - `GET /api/pedido/{id}` e cada item de `GET /api/pedido` trazem `observacao` com o texto gravado, ou `null` se não houver.
+  - As regras de acesso não mudam: um cliente continua recebendo 403 ao consultar pedido de outro.
+````
+
+===== MENSAGEM 3 DE 4 =====
+
+REQ-2026-043, versão 1: tasks de Front
+
+````
+### TASK-04: Campo de observação no formulário de pedido
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Front
+- **Depende de:** TASK-02
+- **O que fazer:**
+  - Adicionar `observacao?: string` em `CreateOrderPayload`.
+  - Criar o controle `observacao` no formulário, com valor inicial vazio e sem `Validators.required`.
+  - Adicionar um `textarea` com label "Observação (opcional)", `maxlength="500"`, contador de caracteres (ex.: `120/500`) e o aviso "Visível para todos que têm acesso ao pedido." (D1). Colocar após o campo de status, ocupando a largura toda (`sm:col-span-2`) e com as classes do `textarea` de `order-return-modal.component.html`.
+  - No envio, aplicar `trim()` e omitir o campo quando ficar vazio (`|| undefined`).
+- **Onde mexer:**
+  - `src/app/features/orders/models/order.model.ts`: `CreateOrderPayload` (linhas 43-47)
+  - `src/app/features/orders/pages/order-create/order-create.component.ts`: `form` (linhas 70-74) e `onSubmit` (linhas 161-169)
+  - `src/app/features/orders/pages/order-create/order-create.component.html`: primeiro card, após a linha 77
+- **Critérios de aceite:**
+  - É possível criar pedido com e sem observação.
+  - O campo não aceita mais de 500 caracteres, e o contador acompanha a digitação.
+  - Se a API responder 400, a mensagem dela aparece no toast e o texto digitado é mantido.
+  - O campo fica legível nos temas claro e escuro e no celular.
+````
+
+````
+### TASK-05: Exibir a observação no detalhe do pedido
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Front
+- **Depende de:** TASK-03
+- **O que fazer:**
+  - Adicionar `observacao?: string | null` em `OrderDetail` e `OrderSummary`.
+  - Exibir um bloco "Observação" entre os dados de conclusão/devolução e a tabela de itens, somente quando houver texto. Usar um `@if` próprio, fora do bloco que depende de `concluidoEm`, `devolvidoEm` e `motivoDevolucao`.
+  - Preservar quebras de linha (`whitespace-pre-line`), quebrar palavras longas (`break-words`) e limitar a altura com rolagem (`max-h-32 overflow-y-auto`).
+  - Usar interpolação normal (`{{ }}`), sem `innerHTML`, para que o texto do usuário não seja interpretado como HTML.
+- **Onde mexer:**
+  - `src/app/features/orders/models/order.model.ts`: `OrderSummary` (linhas 9-14) e `OrderDetail` (linhas 30-41)
+  - `src/app/features/orders/components/order-detail-modal/order-detail-modal.component.html`: entre as linhas 51 e 53
+- **Critérios de aceite:**
+  - Pedido pendente com observação mostra o bloco. Pedido sem observação não mostra bloco nem título.
+  - Texto com várias linhas mantém as quebras, e os botões do modal continuam visíveis.
+  - Texto como `<b>teste</b>` aparece literalmente.
+````
+
+===== MENSAGEM 4 DE 4 =====
+
+REQ-2026-043, versão 1: tasks de Testes
+
+````
+### TASK-06: Testes unitários e E2E do back-end
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** Testes
+- **Depende de:** TASK-02, TASK-03
+- **O que fazer:**
+  - Entidade: observação com espaços nas pontas é gravada sem eles; nula, vazia ou só com espaços vira `null`.
+  - Validator: aceita nula, vazia, 500 caracteres e 500 com espaços extras nas pontas; recusa 501.
+  - Handler de criação: o `Pedido` enviado ao repositório contém a observação.
+  - Consultas: listagem e detalhe devolvem a observação.
+  - E2E: criar com observação e conferir em `GET /api/pedido/{id}` e `GET /api/pedido`; enviar 501 caracteres e conferir o 400.
+- **Onde mexer:**
+  - `UnitTests/Core/Entities/PedidoTests.cs`
+  - `UnitTests/Application/Validators/ValidatorsTests.cs`
+  - `UnitTests/Application/Commands/CreatePedidoCommandHandlerTests.cs`
+  - `UnitTests/Application/Queries/QueryHandlersTests.cs`
+  - `E2ETests/PedidoE2ETests.cs`: novo teste, separado do `FluxoCompleto`
+- **Critérios de aceite:**
+  - `dotnet test` passa com os novos cenários e os testes existentes.
+````
+
+````
+### TASK-07: Testes do front-end
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Testes
+- **Depende de:** TASK-04, TASK-05
+- **O que fazer:**
+  - Criação: com observação, o POST leva o texto sem espaços nas pontas; só com espaços, o campo não é enviado.
+  - Detalhe: o bloco aparece com observação e não aparece quando ela é `null`.
+- **Onde mexer:**
+  - `src/app/features/orders/pages/order-create/order-create.component.spec.ts`
+  - `src/app/features/orders/components/order-detail-modal/order-detail-modal.component.spec.ts` (novo)
+- **Critérios de aceite:**
+  - `ng test` e `ng build` passam.
+  - O teste atual de criação sem observação (`order-create.component.spec.ts:76-80`) continua passando sem alteração.
+````

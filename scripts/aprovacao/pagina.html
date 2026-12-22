@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprovação de refinamento</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fundo: light-dark(#f6f7f8, #16191c); --papel: light-dark(#fff, #1f2327);
+    --texto: light-dark(#1c2226, #e6e9eb); --suave: light-dark(#59646c, #9ba6ad);
+    --linha: light-dark(#d9dee2, #353b41); --codigo: light-dark(#eceff1, #2b3136);
+    --sim: light-dark(#17693f, #2f8f5b); --ajuste: light-dark(#8a4b00, #f0b060);
+    --ajuste-fundo: light-dark(#fff5e6, #33291b); --erro: light-dark(#a32020, #ff9c94);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 140px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-size: 1.2rem; margin: 40px 0 12px; }
+  h3, h4 { font-size: 1rem; margin: 16px 0 8px; }
+  a { color: inherit; }
+  .meta { color: var(--suave); margin: 0; }
+  .bloco { background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+  .topo { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .topo > :first-child { flex: 1; min-width: 0; }
+  summary { cursor: pointer; }
+  .botoes { display: flex; flex-direction: column; gap: 6px; }
+  .titulo-lista { display: flex; justify-content: space-between; align-items: center; margin: 40px 0 12px; }
+  .titulo-lista h2 { margin: 0; }
+  .origem { display: block; margin-left: 18px; color: var(--suave); font-size: .88rem; }
+  .md { overflow-wrap: anywhere; }
+  .md p { margin: 8px 0; }
+  .md ul, .md ol { margin: 6px 0; padding-left: 22px; }
+  .tabela { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { overflow-wrap: break-word; border: 1px solid var(--linha); padding: 6px 9px; text-align: left; vertical-align: top; }
+  code { background: var(--codigo); border-radius: 4px; padding: 1px 5px; font: .88em Consolas, monospace; }
+  pre { background: var(--codigo); padding: 12px; border-radius: 6px; overflow-x: auto; }
+  pre code { padding: 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--linha); background: var(--papel); color: var(--texto); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--suave); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.sim { background: var(--sim); border-color: var(--sim); color: #fff; font-weight: 600; }
+  button.enviar { background: var(--ajuste-fundo); border-color: var(--ajuste); color: var(--ajuste); font-weight: 600; }
+  button.menor { padding: 4px 10px; font-size: .88rem; white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--sim); outline-offset: 2px; }
+  .barra { position: fixed; inset: auto 0 0; background: var(--papel); border-top: 1px solid var(--linha); }
+  .barra > div { max-width: 860px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .barra strong { flex: 1 1 220px; }
+  .aviso { border-left: 4px solid var(--ajuste); }
+  .aviso.ok { border-left-color: var(--sim); }
+  .aviso.erro { border-left-color: var(--erro); color: var(--erro); }
+  .pendente { background: var(--ajuste-fundo); border-color: var(--ajuste); }
+  .pendente p { white-space: pre-wrap; margin: 4px 0 0; overflow-wrap: anywhere; }
+  dialog { width: min(560px, calc(100vw - 32px)); background: var(--papel); color: var(--texto); border: 1px solid var(--linha); border-radius: 10px; padding: 20px; }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog h2 { margin: 0 0 12px; }
+  textarea { width: 100%; min-height: 130px; margin-top: 6px; font: inherit; padding: 9px; border-radius: 6px; border: 1px solid var(--linha); background: var(--fundo); color: inherit; resize: vertical; }
+  .acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main id="app"><p>Carregando…</p></main>
+<div class="barra" id="barra" hidden><div>
+  <strong id="pergunta">Você concorda com esse refinamento técnico?</strong>
+  <button id="btn-task">Adicionar uma task</button>
+  <button id="btn-geral">Outro ajuste</button>
+  <button id="btn-enviar" class="enviar" hidden></button>
+  <button id="btn-sim" class="sim">Sim, aprovar</button>
+</div></div>
+<dialog id="dialogo" aria-labelledby="dlg-titulo"><form method="dialog">
+  <h2 id="dlg-titulo"></h2>
+  <label><span id="dlg-rotulo"></span><textarea id="dlg-texto" maxlength="4000"></textarea></label>
+  <div class="acoes"><button type="button" id="dlg-cancelar">Cancelar</button><button id="dlg-ok" class="sim" value="ok"></button></div>
+</form></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const id = location.pathname.slice(1);
+const api = `/api/refinamentos/${id}`;
+let doc = null, ajustes = [], ocupado = false, aviso = null;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const emLinha = (s) => s.split(/(`[^`]+`)/).map((p) =>
+  /^`[^`]+`$/.test(p) ? `<code>${esc(p.slice(1, -1))}</code>` : esc(p).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')).join('')
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+// Markdown suficiente para os refinamentos: títulos, listas aninhadas, tabelas e código.
+function md(texto) {
+  const linhas = texto.split('\n');
+  let html = '', i = 0;
+  const recuo = (l) => l.match(/^ */)[0].length;
+  const item = /^ *(?:([-*])|\d+\.) +(.*)$/;
+  const codigo = () => {
+    const margem = recuo(linhas[i++]);
+    const corpo = [];
+    while (i < linhas.length && !/^\s*```/.test(linhas[i])) corpo.push(linhas[i++].slice(margem));
+    i++;
+    return `<pre><code>${esc(corpo.join('\n'))}</code></pre>`;
+  };
+  const tabela = () => {
+    const linhasTabela = [];
+    while (i < linhas.length && /^\s*\|/.test(linhas[i])) linhasTabela.push(linhas[i++].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim()));
+    const [cab, , ...resto] = linhasTabela;
+    const linha = (cs, t) => `<tr>${cs.map((c) => `<${t}>${emLinha(c)}</${t}>`).join('')}</tr>`;
+    return `<div class="tabela"><table>${linha(cab, 'th')}${resto.map((r) => linha(r, 'td')).join('')}</table></div>`;
+  };
+  const lista = () => {
+    const nivel = recuo(linhas[i]);
+    const tag = linhas[i].match(item)[1] ? 'ul' : 'ol';
+    let saida = '';
+    while (i < linhas.length && item.test(linhas[i]) && recuo(linhas[i]) === nivel) {
+      let conteudo = emLinha(linhas[i++].match(item)[2]);
+      while (i < linhas.length) {
+        let j = i;
+        while (j < linhas.length && !linhas[j].trim()) j++;
+        if (j >= linhas.length || recuo(linhas[j]) <= nivel) break;
+        i = j;
+        if (/^\s*```/.test(linhas[i])) conteudo += codigo();
+        else if (/^\s*\|/.test(linhas[i])) conteudo += tabela();
+        else if (item.test(linhas[i])) conteudo += lista();
+        else conteudo += `<p>${emLinha(linhas[i++].trim())}</p>`;
+      }
+      saida += `<li>${conteudo}</li>`;
+    }
+    return `<${tag}>${saida}</${tag}>`;
+  };
+  while (i < linhas.length) {
+    const l = linhas[i];
+    if (!l.trim()) i++;
+    else if (/^\s*```/.test(l)) html += codigo();
+    else if (/^\s*\|/.test(l)) html += tabela();
+    else if (item.test(l)) html += lista();
+    else if (/^#{1,6} /.test(l)) { html += `<h4>${emLinha(l.replace(/^#+ /, ''))}</h4>`; i++; }
+    else { html += `<p>${emLinha(l)}</p>`; i++; }
+  }
+  return html;
+}
+
+async function chamar(url, corpo) {
+  const r = await fetch(url, corpo && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.erro);
+  return dados;
+}
+
+const nomeAjuste = (a) => ({ task: `Ajustar a ${a.alvo}`, decisao: `Mudar a decisão ${a.alvo}`, 'nova-task': 'Adicionar uma task', geral: 'Ajuste geral' })[a.tipo];
+const textoDaTask = (t) => `### ${t.id}: ${t.titulo}\n\n${t.corpo}`;
+// Copia em dois formatos: editores visuais (Azure DevOps, Word, Teams) usam o HTML; editores de texto usam o Markdown.
+async function copiar(botao, texto) {
+  const html = md(texto).replaceAll('<table>', '<table border="1" cellpadding="4" style="border-collapse:collapse">');
+  let ok = true;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], { type: 'text/html' }),
+      'text/plain': new Blob([texto], { type: 'text/plain' }),
+    })]);
+  } catch {
+    const aoCopiar = (e) => {
+      e.preventDefault();
+      e.clipboardData.setData('text/html', html);
+      e.clipboardData.setData('text/plain', texto);
+    };
+    document.addEventListener('copy', aoCopiar, { once: true });
+    ok = document.execCommand('copy');
+    document.removeEventListener('copy', aoCopiar);
+  }
+  const original = botao.dataset.rotulo ??= botao.textContent;
+  botao.textContent = ok ? 'Copiado' : 'Não copiou';
+  setTimeout(() => { botao.textContent = original; }, 1800);
+}
+const processando = () => doc.rodada?.estado === 'processando';
+const pendente = () => !doc.aprovado && !processando();
+
+function desenhar() {
+  const abertos = new Set([...document.querySelectorAll('details[open]')].map((d) => d.dataset.chave));
+  const botao = (tipo, alvo, rotulo) => pendente() ? `<button class="menor" data-tipo="${tipo}" data-alvo="${esc(alvo)}" aria-label="${rotulo} ${esc(alvo)}">${rotulo}</button>` : '';
+  const detalhe = (chave, titulo, corpo) => `<details data-chave="${esc(chave)}" ${abertos.has(chave) ? 'open' : ''}><summary>${titulo}</summary><div class="md">${corpo}</div></details>`;
+  const caixa = (classe, html) => `<div class="bloco aviso ${classe}" role="status">${html}</div>`;
+
+  let estado = '';
+  if (aviso) estado += caixa('erro', esc(aviso));
+  if (doc.aprovado) estado += caixa('ok', `<strong>Refinamento aprovado.</strong><br>${doc.arquivoTasks ? `As tasks estão em <code>${esc(doc.arquivoTasks)}</code>.` : ''}`);
+  if (processando()) estado += caixa('', `<strong>O Claude está refazendo o refinamento.</strong><br>Começou às ${new Date(doc.rodada.inicio).toLocaleTimeString('pt-BR')}. A versão ${doc.versao + 1} aparece aqui sozinha.`);
+  if (doc.rodada?.estado === 'erro') estado += caixa('erro', `<strong>O ajuste não foi concluído.</strong><br>${esc(doc.rodada.erro)}`);
+
+  const mudancas = doc.contexto.filter((s) => /^Mudanças/i.test(s.titulo));
+  const pedido = doc.contexto.filter((s) => /^O que foi pedido/i.test(s.titulo));
+  const resto = doc.contexto.filter((s) => !mudancas.includes(s) && !pedido.includes(s));
+  const secoes = (lista) => lista.map((s) => `<h2>${esc(s.titulo)}</h2><div class="bloco md">${md(s.corpo)}</div>`).join('');
+
+  document.title = `${doc.titulo} (v${doc.versao})`;
+  $('app').innerHTML = `
+    <h1>${esc(doc.titulo)}</h1>
+    <p class="meta">Versão ${doc.versao} · Prioridade ${esc(doc.prioridade)} · ${doc.tasks.length} tasks · ${esc(doc.status)}</p><br>
+    ${estado}
+    ${ajustes.length ? `<h2>Ajustes a enviar</h2>${ajustes.map((a, i) => `<div class="bloco pendente topo"><div><strong>${nomeAjuste(a)}</strong><p>${esc(a.texto)}</p></div><button class="menor" data-remover="${i}">Remover</button></div>`).join('')}` : ''}
+    ${secoes(mudancas)}${secoes(pedido)}
+    <h2>Decisões que você confirma ao aprovar</h2>
+    ${doc.decisoes.map((d) => `<div class="bloco"><div class="topo"><div class="md"><strong>${d.id}. ${emLinha(d.pergunta)}</strong><p>${emLinha(d.proposta)}</p></div>${botao('decisao', d.id, 'Mudar decisão')}</div>${d.alternativa ? detalhe(d.id, 'Se a resposta for outra', `<p>${emLinha(d.alternativa)}</p>`) : ''}</div>`).join('')}
+    ${doc.premissas ? `<div class="bloco md">${md(doc.premissas)}</div>` : ''}
+    <div class="titulo-lista"><h2>Tasks</h2><button class="menor" data-copiar="todas">Copiar todas</button></div>
+    ${doc.introTasks ? `<div class="md meta">${md(doc.introTasks)}</div>` : ''}
+    ${doc.tasks.map((t) => `<div class="bloco topo">${detalhe(t.id, `<strong>${t.id}</strong> ${emLinha(t.titulo)}<span class="origem">${esc([t.repositorio, t.camada].filter(Boolean).join(' · '))}</span>`, md(t.corpo))}<div class="botoes"><button class="menor" data-copiar="${t.id}" aria-label="Copiar ${t.id}">Copiar</button>${botao('task', t.id, 'Pedir ajuste')}</div></div>`).join('')}
+    ${resto.map((s) => `<div class="bloco">${detalhe(s.titulo, `<strong>${esc(s.titulo)}</strong>`, md(s.corpo))}</div>`).join('')}`;
+
+  $('barra').hidden = !pendente();
+  $('btn-enviar').hidden = !ajustes.length;
+  $('btn-enviar').textContent = ajustes.length === 1 ? 'Enviar 1 ajuste' : `Enviar ${ajustes.length} ajustes`;
+  $('btn-sim').hidden = ajustes.length > 0;
+  $('pergunta').textContent = ajustes.length ? 'Envie os ajustes ou remova-os para poder aprovar.' : 'Você concorda com esse refinamento técnico?';
+  for (const b of $('barra').querySelectorAll('button')) b.disabled = ocupado;
+}
+
+function perguntar({ titulo, rotulo, ok, comTexto = true }) {
+  $('dlg-titulo').textContent = titulo;
+  $('dlg-rotulo').textContent = rotulo;
+  $('dlg-ok').textContent = ok;
+  $('dlg-texto').hidden = !comTexto;
+  $('dlg-texto').required = comTexto;
+  $('dlg-texto').value = '';
+  $('dialogo').returnValue = '';
+  $('dialogo').showModal();
+  return new Promise((r) => $('dialogo').addEventListener('close', () =>
+    r($('dialogo').returnValue === 'ok' ? (comTexto ? $('dlg-texto').value.trim() : true) : null), { once: true }));
+}
+
+async function novoAjuste(tipo, alvo) {
+  const rotulos = { task: 'O que precisa mudar nesta task?', decisao: 'Qual deve ser a decisão?', 'nova-task': 'O que essa task deve fazer?', geral: 'O que precisa mudar?' };
+  const texto = await perguntar({ titulo: nomeAjuste({ tipo, alvo }), rotulo: rotulos[tipo], ok: 'Incluir ajuste' });
+  if (texto) { ajustes.push({ tipo, alvo, texto }); desenhar(); }
+}
+
+async function executar(acao, corpo) {
+  ocupado = true; aviso = null; desenhar();
+  try {
+    await chamar(`${api}/${acao}`, { versao: doc.versao, ...corpo });
+    ajustes = [];
+  } catch (e) { aviso = e.message; }
+  ocupado = false;
+  await atualizar();
+  scrollTo({ top: 0 });
+}
+
+async function atualizar() {
+  try { doc = await chamar(api); desenhar(); }
+  catch (e) { if (!doc) $('app').innerHTML = `<div class="bloco aviso erro">${esc(e.message)}</div>`; }
+}
+
+$('app').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.copiar) copiar(b, doc.tasks.filter((t) => ['todas', t.id].includes(b.dataset.copiar)).map(textoDaTask).join('\n\n'));
+  else if (b.dataset.remover) { ajustes.splice(Number(b.dataset.remover), 1); desenhar(); }
+  else if (b.dataset.tipo) novoAjuste(b.dataset.tipo, b.dataset.alvo);
+});
+$('dlg-cancelar').onclick = () => $('dialogo').close('');
+$('btn-task').onclick = () => novoAjuste('nova-task');
+$('btn-geral').onclick = () => novoAjuste('geral');
+$('btn-enviar').onclick = () => executar('ajustar', { ajustes });
+$('btn-sim').onclick = async () => {
+  if (await perguntar({ titulo: 'Aprovar este refinamento?', rotulo: `A versão ${doc.versao} será aprovada com as ${doc.decisoes.length} decisões propostas, e o arquivo de tasks será criado.`, ok: 'Sim, aprovar', comTexto: false })) executar('aprovar', {});
+};
+
+if (id) {
+  atualizar();
+  setInterval(() => { if (doc && processando()) atualizar(); }, 4000);
+} else {
+  chamar('/api/refinamentos').then((lista) => {
+    $('app').innerHTML = `<h1>Refinamentos</h1><br>${lista.map((r) => `<div class="bloco"><a href="/${r.id}"><strong>${esc(r.titulo)}</strong></a><p class="meta">Versão ${r.versao} · ${esc(r.status)}</p></div>`).join('') || '<p>Nenhum refinamento em specs/refinadas.</p>'}`;
+  });
+}
+</script>
+</body>
+</html>

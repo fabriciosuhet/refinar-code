@@ -1,0 +1,40 @@
+REFINAMENTO TÉCNICO PARA APROVAÇÃO
+REQ-2026-044: Código SKU no Cadastro de Produto (versão 1, prioridade média)
+
+O QUE FOI PEDIDO
+Produtos passam a ter um código SKU opcional e único, de 3 a 30 caracteres (letras, números e hífen), gravado em maiúsculas. Ele entra no formulário de criação e edição, na listagem e na busca. SKU repetido retorna erro.
+
+DECISÕES QUE VOCÊ CONFIRMA AO APROVAR
+D1. Rótulos: hoje quatro telas chamam o ID do produto de "SKU". Elas passam a dizer "ID", e a listagem ganha uma coluna com o SKU de verdade.
+D2. Produto excluído: a exclusão libera o SKU para ser usado em outro produto.
+D3. Edição pela API: omitir o SKU mantém o atual, e enviar texto vazio o remove.
+
+PONTOS DE ATENÇÃO
+• Dois cadastros simultâneos com o mesmo SKU gerariam erro 500. A TASK-02 trata o caso e responde 409.
+• Os testes E2E usam banco em memória e não validam o índice único: conferir em MySQL.
+• As REQ-2026-042 e 043 também geram migrations. Quem entrar por último deve atualizar a branch e gerar a própria de novo.
+• A análise usou os clones locais, que diferem da main remota: rodar git pull antes de começar.
+
+TASKS EM ORDEM DE EXECUÇÃO
+```
+Banco de dados (SQL)
+TASK-01 [GerenciadorDePedidos] Adicionar coluna Sku com índice único em Produtos (depende de: nenhuma)
+
+Back-end (.NET)
+TASK-02 [GerenciadorDePedidos] Validar, gravar e bloquear SKU duplicado (depende de: 01)
+TASK-03 [GerenciadorDePedidos] Liberar o SKU ao excluir o produto (depende de: 02)
+TASK-04 [GerenciadorDePedidos] Buscar por SKU e devolvê-lo nas consultas (depende de: 01)
+
+Front-end (Angular)
+TASK-05 [GerenciadorDePedidosFront] Campo SKU no formulário de produto (depende de: 02, 04)
+TASK-06 [GerenciadorDePedidosFront] Coluna SKU na listagem e rótulos de ID (depende de: 05)
+
+Testes
+TASK-07 [GerenciadorDePedidos] Testes do back-end (depende de: 02, 03, 04)
+TASK-08 [GerenciadorDePedidosFront] Testes do front-end (depende de: 05, 06)
+```
+
+Os locais exatos de alteração e os critérios de aceite estão no arquivo REQ-2026-044-sku-produto.md, em anexo.
+
+VOCÊ CONCORDA COM ESSE REFINAMENTO TÉCNICO?
+Responda "Sim, aprovar" ou "Não, precisa de ajuste:" seguido do que deve mudar.

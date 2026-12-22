@@ -1,0 +1,219 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": {
+    "width": "Full"
+  },
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Refinamento técnico para aprovação",
+      "size": "Small",
+      "isSubtle": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "REQ-2026-044: Código SKU no Cadastro de Produto",
+      "size": "Large",
+      "weight": "Bolder",
+      "spacing": "None",
+      "wrap": true
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        {
+          "title": "Versão",
+          "value": "1"
+        },
+        {
+          "title": "Prioridade",
+          "value": "Média"
+        },
+        {
+          "title": "Escopo",
+          "value": "8 tasks: 1 SQL, 3 .NET, 2 Front, 2 Testes"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "O que foi pedido",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Produtos passam a ter um código SKU opcional e único, de 3 a 30 caracteres (letras, números e hífen), gravado em maiúsculas. Ele entra no formulário de criação e edição, na listagem e na busca. SKU repetido retorna erro.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Decisões que você confirma ao aprovar",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "Container",
+      "style": "warning",
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "**D1. Rótulos:** hoje quatro telas chamam o ID do produto de \"SKU\". Elas passam a dizer \"ID\", e a listagem ganha uma coluna com o SKU de verdade.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D2. Produto excluído:** a exclusão libera o SKU para ser usado em outro produto.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D3. Edição pela API:** omitir o SKU mantém o atual, e enviar texto vazio o remove.",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Pontos de atenção no código",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "- Dois cadastros simultâneos com o mesmo SKU gerariam erro 500. A TASK-02 trata o caso e responde 409.\n- Os testes E2E usam banco em memória e não validam o índice único: conferir em MySQL.\n- As REQ-2026-042 e 043 também geram migrations. Quem entrar por último deve atualizar a branch e gerar a própria de novo.\n- A análise usou os clones locais, que diferem da main remota: rodar git pull antes de começar.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Tasks em ordem de execução",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Banco de dados (SQL)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-01** Adicionar coluna Sku com índice único em Produtos\n\nDepende de: nenhuma\n\nOnde: Produto.cs, ProdutoConfiguration.cs, migration AddSkuProduto",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Back-end (.NET)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-02** Validar, gravar e bloquear SKU duplicado\n\nDepende de: 01\n\nOnde: Produto.cs, ProdutoRepository.cs, Commands CreateProduto e UpdateProduto, validators de produto, GlobalExceptionHandler.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-03** Liberar o SKU ao excluir o produto\n\nDepende de: 02\n\nOnde: Produto.cs, DeleteProdutoCommandHandler.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-04** Buscar por SKU e devolvê-lo nas consultas\n\nDepende de: 01\n\nOnde: ProdutoRepository.cs, ProdutoViewModel.cs, ProdutoDetailsViewModel.cs, Queries GetAllProdutos e GetProduto",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Front-end (Angular)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-05** Campo SKU no formulário de produto\n\nDepende de: 02, 04\n\nOnde: product.model.ts, product-list.component (ts, html)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-06** Coluna SKU na listagem e rótulos de ID\n\nDepende de: 05\n\nOnde: product-list, dashboard, stock-alert-list e stock-movement-list (html)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Testes**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-07** Testes do back-end\n\nDepende de: 02, 03, 04\n\nOnde: GerenciadorDePedidos.UnitTests, ProdutoEstoqueE2ETests.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-08** Testes do front-end\n\nDepende de: 05, 06\n\nOnde: product-list.component.spec.ts",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Você concorda com esse refinamento técnico?",
+      "weight": "Bolder",
+      "size": "Medium",
+      "separator": true,
+      "wrap": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Sim, aprovar",
+      "style": "positive",
+      "data": {
+        "acao": "aprovar",
+        "demanda": "REQ-2026-044",
+        "versao": 1
+      }
+    },
+    {
+      "type": "Action.ShowCard",
+      "title": "Não, precisa de ajuste",
+      "card": {
+        "type": "AdaptiveCard",
+        "body": [
+          {
+            "type": "Input.Text",
+            "id": "feedback",
+            "label": "O que precisa mudar?",
+            "placeholder": "Ex.: D2: o SKU de produto excluído deve ficar reservado. TASK-06: mostrar o SKU também nos alertas.",
+            "isMultiline": true,
+            "isRequired": true,
+            "errorMessage": "Descreva o ajuste necessário.",
+            "maxLength": 4000
+          }
+        ],
+        "actions": [
+          {
+            "type": "Action.Submit",
+            "title": "Enviar ajuste",
+            "data": {
+              "acao": "ajustar",
+              "demanda": "REQ-2026-044",
+              "versao": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

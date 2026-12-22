@@ -1,0 +1,194 @@
+===== MENSAGEM 1 DE 4 =====
+
+REQ-2026-044, versão 1: tasks de SQL
+
+````
+### TASK-01: Adicionar coluna `Sku` com índice único em `Produtos`
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** SQL
+- **Depende de:** Nenhuma
+- **O que fazer:**
+  - Criar a propriedade `public string? Sku { get; private set; }` em `Produto`.
+  - Mapear com `HasMaxLength(30)`, sem `IsRequired`, e `HasIndex(p => p.Sku).IsUnique()`.
+  - Gerar a migration `AddSkuProduto`: coluna `Sku` `varchar(30)`, aceita nulo, charset `utf8mb4`, e índice único `IX_Produtos_Sku`. O `Down` remove o índice e a coluna.
+- **Onde mexer:**
+  - `Core/Entities/Produto.cs`: propriedades (linhas 7-12)
+  - `Infrastructure/Configuration/ProdutoConfiguration.cs`: método `Configure`
+  - `Infrastructure/Migrations/<timestamp>_AddSkuProduto.cs` (novo)
+  - `Infrastructure/Migrations/GerenciadorDePedidosDbContextModelSnapshot.cs`: atualizado pelo EF
+- **Critérios de aceite:**
+  - A migration contém somente a coluna `Sku` e o índice `IX_Produtos_Sku`.
+  - Em MySQL com vários produtos existentes, `Up` e `Down` rodam sem erro, e todos ficam com `Sku` nulo.
+  - Em MySQL, gravar dois produtos com o mesmo SKU é recusado pelo índice.
+````
+
+===== MENSAGEM 2 DE 4 =====
+
+REQ-2026-044, versão 1: tasks de .NET
+
+````
+### TASK-02: Validar, gravar e bloquear SKU duplicado
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** .NET
+- **Depende de:** TASK-01
+- **O que fazer:**
+  - Em `Produto`, criar `public static string? NormalizarSku(string? sku)`: devolve `null` se for nulo, vazio ou só espaços; senão, `Trim().ToUpperInvariant()`. Usar o mesmo método na entidade, nos validators e nos handlers.
+  - Adicionar `string? sku = null` como último parâmetro do construtor público e de `AlterarDados`. Em `AlterarDados`, `null` mantém o SKU atual e texto vazio o remove (D3).
+  - Adicionar `string? Sku = null` como último parâmetro de `CreateProdutoCommand` e `UpdateProdutoCommand`.
+  - Nos dois validators, validar o SKU normalizado, quando houver, com mensagens separadas: "O SKU deve ter entre 3 e 30 caracteres." e "O SKU aceita apenas letras sem acento, números e hífen.". Colocar a regra em um único lugar, como já é feito em `ClienteValidationRules`.
+  - Criar `SkuExisteAsync(string sku, int? ignorarProdutoId, CancellationToken)` em `IProdutoRepository` e `ProdutoRepository`, com `IgnoreQueryFilters()` para acompanhar o alcance do índice.
+  - Nos handlers, trocar a dependência por `IProdutoRepository`. Se o SKU já existir, lançar `ConflictException` com "Já existe um produto com o SKU {sku}.". Na edição, ignorar o próprio produto e checar antes de alterar a entidade.
+  - Em `GlobalExceptionHandler`, tratar `DbUpdateException` cuja mensagem interna contenha `Duplicate entry` e `IX_Produtos_Sku`: responder 409 com "Já existe um produto com este SKU.".
+  - Trocar os mocks de `IRepository<Produto, int>` por `IProdutoRepository` nos testes dos dois handlers, para a solução continuar compilando.
+- **Onde mexer:**
+  - `Core/Entities/Produto.cs`: construtor (linhas 18-27) e `AlterarDados` (linhas 53-63)
+  - `Core/Repositories/IProdutoRepository.cs`
+  - `Infrastructure/Persistence/Repositories/ProdutoRepository.cs`
+  - `Application/Commands/CreateProduto/CreateProdutoCommand.cs` e `CreateProdutoCommandHandler.cs`
+  - `Application/Commands/UpdateProduto/UpdateProdutoCommand.cs` e `UpdateProdutoCommandHandler.cs`
+  - `Application/Validators/CreateProdutoCommandValidator.cs` e `UpdateProdutoCommandValidator.cs`
+  - `Application/Validators/ProdutoValidationRules.cs` (novo)
+  - `API/Middleware/GlobalExceptionHandler.cs`: `switch` de exceções, junto da linha 41
+  - `UnitTests/Application/Commands/CreateProdutoCommandHandlerTests.cs` e `UpdateProdutoCommandHandlerTests.cs`: mocks
+- **Critérios de aceite:**
+  - `POST /api/produto` sem SKU, com `null` ou com `""` responde 201, e pode haver vários produtos sem SKU.
+  - `" mon-27 "` é gravado como `"MON-27"`.
+  - SKU com 2 ou 31 caracteres, espaço interno, acento ou símbolo responde 400 com a mensagem correspondente.
+  - Criar ou editar com SKU de outro produto, em qualquer combinação de maiúsculas, responde 409 e não altera nada.
+  - Em `PUT /api/produto/atualizar-produto`, enviar o próprio SKU funciona, omitir o campo mantém o atual e enviar `""` o remove.
+  - Em MySQL, duas criações simultâneas com o mesmo SKU resultam em um 201 e um 409, nunca em 500.
+````
+
+````
+### TASK-03: Liberar o SKU ao excluir o produto (D2)
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** .NET
+- **Depende de:** TASK-02
+- **O que fazer:**
+  - Criar o método `RemoverSku()` em `Produto`, que define `Sku` como `null` e incrementa a versão.
+  - Chamá-lo no handler de exclusão, junto de `Desativar()`, para que tudo seja gravado no mesmo `SaveChangesAsync`.
+- **Onde mexer:**
+  - `Core/Entities/Produto.cs`
+  - `Application/Commands/DeleteProduto/DeleteProdutoCommandHandler.cs`: linha 14
+- **Critérios de aceite:**
+  - Depois de excluir um produto com SKU, é possível criar outro com o mesmo código.
+  - O produto excluído continua no banco, inativo e com `Sku` nulo.
+  - Pedidos e movimentações do produto excluído continuam sendo exibidos.
+````
+
+````
+### TASK-04: Buscar por SKU e devolvê-lo nas consultas
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** .NET
+- **Depende de:** TASK-01
+- **O que fazer:**
+  - Em `BuildFilteredQuery`, buscar em `Nome` ou `Sku`. Comparar o SKU com o termo após `Trim().ToUpperInvariant()`, pois ele é gravado em maiúsculas, e ignorar produtos com `Sku` nulo nessa parte da condição. A mesma função atende a contagem e a página, então a paginação continua correta.
+  - Adicionar `string? Sku = null` como último parâmetro de `ProdutoViewModel` e `ProdutoDetailsViewModel` e preenchê-lo nas duas consultas.
+- **Onde mexer:**
+  - `Infrastructure/Persistence/Repositories/ProdutoRepository.cs`: `BuildFilteredQuery` (linhas 56-63)
+  - `Application/Models/ProdutoViewModel.cs` e `ProdutoDetailsViewModel.cs`
+  - `Application/Queries/GetAllProdutos/GetAllProdutosQueryHandler.cs`: linha 23
+  - `Application/Queries/GetProduto/GetProdutoQueryHandler.cs`: linha 16
+- **Critérios de aceite:**
+  - `GET /api/produto?query=mon-27` e `?query=MON` encontram o produto de SKU `MON-27`, mesmo que o nome não contenha o termo.
+  - A busca por nome continua funcionando, inclusive para produtos sem SKU.
+  - `totalCount` corresponde aos itens encontrados por nome ou SKU, sem repetição.
+  - `GET /api/produto` e `GET /api/produto/{id}` trazem `sku`, com `null` quando não houver.
+````
+
+===== MENSAGEM 3 DE 4 =====
+
+REQ-2026-044, versão 1: tasks de Front
+
+````
+### TASK-05: Campo SKU no formulário de produto
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Front
+- **Depende de:** TASK-02, TASK-04
+- **O que fazer:**
+  - Adicionar `sku?: string | null` em `Product` e `ProductDetail`, e `sku?: string` em `CreateProductPayload` e `UpdateProductPayload`.
+  - Criar o controle `sku` em `productForm`, opcional, com `Validators.pattern(/^\s*([A-Za-z0-9-]{3,30})?\s*$/)`.
+  - Adicionar o campo "SKU (opcional)" após o nome, com a dica "3 a 30 caracteres: letras, números e hífen." e mensagem de erro quando inválido e tocado.
+  - Em `openCreateModal`, iniciar vazio. Em `openEditModal`, preencher com `product.sku ?? ''`.
+  - Na criação, enviar o valor com `trim().toUpperCase()` e omitir o campo se ficar vazio. Na edição, enviar sempre, inclusive `""`, para permitir a remoção (D3).
+- **Onde mexer:**
+  - `src/app/features/products/models/product.model.ts`: linhas 13-39
+  - `src/app/features/products/pages/product-list/product-list.component.ts`: `productForm` (linhas 58-63), `openCreateModal`, `openEditModal` e `saveProduct` (linhas 124-164)
+  - `src/app/features/products/pages/product-list/product-list.component.html`: modal de produto, após a linha 205
+- **Critérios de aceite:**
+  - É possível criar e editar produto com e sem SKU, e limpar o campo na edição remove o código.
+  - Editar só o preço de um produto com SKU mantém o código.
+  - SKU em formato inválido mostra a mensagem no campo e não envia a requisição.
+  - SKU duplicado mostra no toast a mensagem da API, e o modal continua aberto com os dados digitados.
+````
+
+````
+### TASK-06: Coluna SKU na listagem e rótulos de ID (D1)
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Front
+- **Depende de:** TASK-05
+- **O que fazer:**
+  - Na listagem, renomear a coluna atual para "ID" e adicionar a coluna "SKU" com `product.sku`, ou "—" quando não houver.
+  - Trocar o texto da busca para "Buscar produto por nome ou SKU...", no `placeholder` e no `label`.
+  - Trocar "SKU" por "ID" onde o valor exibido é o ID: ranking do dashboard, alertas de estoque (texto do filtro e linha do produto) e movimentações ("ID Produto").
+- **Onde mexer:**
+  - `src/app/features/products/pages/product-list/product-list.component.html`: linhas 32, 37, 94 e 106-112
+  - `src/app/features/dashboard/pages/dashboard/dashboard.component.html`: linha 368
+  - `src/app/features/products/pages/stock-alert-list/stock-alert-list.component.html`: linhas 78 e 191
+  - `src/app/features/products/pages/stock-movement-list/stock-movement-list.component.html`: linha 145
+- **Critérios de aceite:**
+  - A listagem mostra ID e SKU em colunas separadas, para admin e usuário comum.
+  - Nenhuma tela mostra o ID do produto com o nome "SKU".
+  - A tabela continua utilizável no celular, com rolagem horizontal, e nos temas claro e escuro.
+````
+
+===== MENSAGEM 4 DE 4 =====
+
+REQ-2026-044, versão 1: tasks de Testes
+
+````
+### TASK-07: Testes do back-end
+
+- **Repositório:** `GerenciadorDePedidos`
+- **Camada:** Testes
+- **Depende de:** TASK-02, TASK-03, TASK-04
+- **O que fazer:**
+  - Entidade: normalização; em `AlterarDados`, `null` mantém e vazio remove; `RemoverSku` limpa o código.
+  - Validators de criação e edição: aceitar ausente, 3 e 30 caracteres, minúsculas e espaços nas pontas; recusar 2, 31, acento, símbolo e espaço interno.
+  - Handlers: SKU duplicado lança `ConflictException` sem salvar; edição com o próprio SKU funciona; exclusão limpa o SKU.
+  - E2E: criar com SKU, buscar por parte dele em minúsculas, receber 409 ao repetir na criação e na edição, excluir e reutilizar o código.
+  - Conferir manualmente em MySQL (`docker-compose up -d`) a migration, o índice único e duas criações simultâneas, registrando o resultado no PR.
+- **Onde mexer:**
+  - `UnitTests/Core/Entities/ProdutoTestes.cs`
+  - `UnitTests/Application/Validators/ValidatorsTests.cs`
+  - `UnitTests/Application/Commands/CreateProdutoCommandHandlerTests.cs`, `UpdateProdutoCommandHandlerTests.cs` e `DeleteProdutoCommandHandlerTests.cs`
+  - `UnitTests/Application/Queries/QueryHandlersTests.cs`: SKU nas consultas de produto
+  - `E2ETests/ProdutoEstoqueE2ETests.cs`: novo teste, separado do `FluxoCompleto`
+- **Critérios de aceite:**
+  - `dotnet test` passa com os novos cenários e os testes existentes.
+  - O PR traz o resultado da conferência em MySQL.
+````
+
+````
+### TASK-08: Testes do front-end
+
+- **Repositório:** `GerenciadorDePedidosFront`
+- **Camada:** Testes
+- **Depende de:** TASK-05, TASK-06
+- **O que fazer:**
+  - Incluir `sku` no `productForm.setValue(...)` do teste de criação existente (linha 129), que falha se faltar um controle.
+  - Criação: SKU digitado em minúsculas é enviado em maiúsculas; vazio não é enviado.
+  - Edição: o campo vem preenchido, e limpá-lo envia `sku: ''`.
+  - Formato inválido não dispara requisição.
+  - Listagem: mostra o SKU e "—" para produto sem código.
+- **Onde mexer:**
+  - `src/app/features/products/pages/product-list/product-list.component.spec.ts`
+- **Critérios de aceite:**
+  - `ng test` e `ng build` passam.
+````

@@ -1,0 +1,37 @@
+REFINAMENTO TÉCNICO PARA APROVAÇÃO
+REQ-2026-043: Observação Opcional no Pedido (versão 1, prioridade média)
+
+O QUE FOI PEDIDO
+Ao criar um pedido, o usuário pode informar uma observação opcional de até 500 caracteres. O texto é gravado sem espaços nas pontas, volta nas consultas e aparece no detalhe do pedido. Acima de 500 caracteres, a API responde HTTP 400.
+
+DECISÕES QUE VOCÊ CONFIRMA AO APROVAR
+D1. Visibilidade: o cliente também vê a observação, e o formulário avisa isso. O HTML cita "recado interno", mas não pede restrição por perfil.
+D2. Limite: os 500 caracteres são contados depois de remover os espaços das pontas.
+
+PONTOS DE ATENÇÃO
+• A REQ-2026-042 (cupom) altera os mesmos arquivos. Quem entrar por último deve atualizar a branch e gerar a própria migration de novo.
+• Os testes E2E usam banco em memória e não validam a coluna: conferir a migration em MySQL.
+• A análise usou os clones locais, que diferem da main remota: rodar git pull antes de começar.
+
+TASKS EM ORDEM DE EXECUÇÃO
+```
+Banco de dados (SQL)
+TASK-01 [GerenciadorDePedidos] Adicionar coluna Observacao em Pedidos (depende de: nenhuma)
+
+Back-end (.NET)
+TASK-02 [GerenciadorDePedidos] Receber, validar e gravar a observação na criação (depende de: 01)
+TASK-03 [GerenciadorDePedidos] Devolver a observação nas consultas (depende de: 01)
+
+Front-end (Angular)
+TASK-04 [GerenciadorDePedidosFront] Campo de observação no formulário de pedido (depende de: 02)
+TASK-05 [GerenciadorDePedidosFront] Exibir a observação no detalhe do pedido (depende de: 03)
+
+Testes
+TASK-06 [GerenciadorDePedidos] Testes unitários e E2E do back-end (depende de: 02, 03)
+TASK-07 [GerenciadorDePedidosFront] Testes do front-end (depende de: 04, 05)
+```
+
+Os locais exatos de alteração e os critérios de aceite estão no arquivo REQ-2026-043-observacao-pedido.md, em anexo.
+
+VOCÊ CONCORDA COM ESSE REFINAMENTO TÉCNICO?
+Responda "Sim, aprovar" ou "Não, precisa de ajuste:" seguido do que deve mudar.

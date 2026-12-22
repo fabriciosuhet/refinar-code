@@ -1,0 +1,5 @@
+# Saída bruta das rodadas de ajuste
+specs/historico/*.log
+
+# Configuração pessoal do Claude Code
+.claude/settings.local.json

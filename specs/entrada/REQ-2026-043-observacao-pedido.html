@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>REQ-2026-043 - Observação no Pedido</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; color: #222; line-height: 1.5; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    h1 { color: #1b365d; border-bottom: 2px solid #1b365d; padding-bottom: 6px; }
+    h2 { color: #2c5282; margin-top: 20px; }
+    .meta { background: #f4f6f9; border: 1px solid #d9e2ec; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    .meta p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>REQ-2026-043 — Observação Opcional no Pedido</h1>
+
+  <div class="meta">
+    <p><strong>Sistema:</strong> Gerenciador de Pedidos (.NET + Angular)</p>
+    <p><strong>Prioridade:</strong> Média</p>
+    <p><strong>Data:</strong> 21/12/2026</p>
+  </div>
+
+  <h2>1. Objetivo</h2>
+  <p>
+    Permitir que o usuário informe uma observação opcional ao criar um pedido (ex.: instruções de entrega ou recado interno)
+    e visualizar essa observação nos detalhes do pedido.
+  </p>
+
+  <h2>2. Regras de Negócio</h2>
+  <ul>
+    <li><strong>RN01:</strong> O campo <code>Observacao</code> no pedido é opcional (pode ser nulo ou vazio).</li>
+    <li><strong>RN02:</strong> Quando informado, deve ter no máximo <strong>500 caracteres</strong> e espaços extras nas pontas devem ser removidos (<code>Trim</code>).</li>
+    <li><strong>RN03:</strong> Se ultrapassar 500 caracteres, a API deve rejeitar a criação do pedido com erro de validação (HTTP 400).</li>
+    <li><strong>RN04:</strong> A observação deve ser retornada nos endpoints de consulta de pedido (<code>GET /api/pedido</code> e <code>GET /api/pedido/{id}</code>).</li>
+  </ul>
+
+  <h2>3. Front-end</h2>
+  <ul>
+    <li>Adicionar campo de texto (textarea) opcional "Observação" no formulário de criação de pedido com limite de 500 caracteres.</li>
+    <li>Exibir a observação na tela de detalhe do pedido quando preenchida.</li>
+  </ul>
+
+  <h2>4. Critérios de Aceite</h2>
+  <ul>
+    <li>Migration criada adicionando a coluna <code>Observacao</code> (nullable, máx. 500) na tabela de pedidos.</li>
+    <li>Criação de pedido funciona com e sem observação; acima de 500 caracteres retorna HTTP 400.</li>
+    <li>Consultas retornam o campo <code>observacao</code> e o front exibe corretamente.</li>
+    <li>Testes unitários cobrindo criação válida e erro acima de 500 caracteres.</li>
+  </ul>
+</body>
+</html>
