@@ -1,0 +1,208 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": {
+    "width": "Full"
+  },
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Refinamento técnico para aprovação",
+      "size": "Small",
+      "isSubtle": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "REQ-2026-043: Observação Opcional no Pedido",
+      "size": "Large",
+      "weight": "Bolder",
+      "spacing": "None",
+      "wrap": true
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        {
+          "title": "Versão",
+          "value": "1"
+        },
+        {
+          "title": "Prioridade",
+          "value": "Média"
+        },
+        {
+          "title": "Escopo",
+          "value": "7 tasks: 1 SQL, 2 .NET, 2 Front, 2 Testes"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "O que foi pedido",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Ao criar um pedido, o usuário pode informar uma observação opcional de até 500 caracteres. O texto é gravado sem espaços nas pontas, volta nas consultas e aparece no detalhe do pedido. Acima de 500 caracteres, a API responde HTTP 400.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Decisões que você confirma ao aprovar",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "Container",
+      "style": "warning",
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "**D1. Visibilidade:** o cliente também vê a observação, e o formulário avisa isso. O HTML cita \"recado interno\", mas não pede restrição por perfil.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D2. Limite:** os 500 caracteres são contados depois de remover os espaços das pontas.",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Pontos de atenção no código",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "- A REQ-2026-042 (cupom) altera os mesmos arquivos. Quem entrar por último deve atualizar a branch e gerar a própria migration de novo.\n- Os testes E2E usam banco em memória e não validam a coluna: conferir a migration em MySQL.\n- A análise usou os clones locais, que diferem da main remota: rodar git pull antes de começar.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Tasks em ordem de execução",
+      "wrap": true,
+      "weight": "Bolder",
+      "separator": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Banco de dados (SQL)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-01** Adicionar coluna Observacao em Pedidos\n\nDepende de: nenhuma\n\nOnde: Pedido.cs, PedidoConfiguration.cs, migration AddObservacaoPedido",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Back-end (.NET)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-02** Receber, validar e gravar a observação na criação\n\nDepende de: 01\n\nOnde: CreatePedidoCommand.cs, CreatePedidoCommandHandler.cs, CreatePedidoCommandValidator.cs, Pedido.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-03** Devolver a observação nas consultas\n\nDepende de: 01\n\nOnde: PedidoResponseDTO.cs, PedidoMappingExtensions.cs, PedidoViewModel.cs, GetAllPedidosQueryHandler.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Front-end (Angular)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-04** Campo de observação no formulário de pedido\n\nDepende de: 02\n\nOnde: order.model.ts, order-create.component (ts, html)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-05** Exibir a observação no detalhe do pedido\n\nDepende de: 03\n\nOnde: order.model.ts, order-detail-modal.component.html",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Testes e validação**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-06** Testes unitários e E2E do back-end\n\nDepende de: 02, 03\n\nOnde: GerenciadorDePedidos.UnitTests, PedidoE2ETests.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-07** Testes do front-end\n\nDepende de: 04, 05\n\nOnde: order-create.component.spec.ts, order-detail-modal.component.spec.ts",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Você concorda com esse refinamento técnico?",
+      "weight": "Bolder",
+      "size": "Medium",
+      "separator": true,
+      "wrap": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Sim, aprovar",
+      "style": "positive",
+      "data": {
+        "acao": "aprovar",
+        "demanda": "REQ-2026-043",
+        "versao": 1
+      }
+    },
+    {
+      "type": "Action.ShowCard",
+      "title": "Não, precisa de ajuste",
+      "card": {
+        "type": "AdaptiveCard",
+        "body": [
+          {
+            "type": "Input.Text",
+            "id": "feedback",
+            "label": "O que precisa mudar?",
+            "placeholder": "Ex.: D1: a observação deve ser visível só para admins. TASK-05: mostrar também na listagem.",
+            "isMultiline": true,
+            "isRequired": true,
+            "errorMessage": "Descreva o ajuste necessário.",
+            "maxLength": 4000
+          }
+        ],
+        "actions": [
+          {
+            "type": "Action.Submit",
+            "title": "Enviar ajuste",
+            "data": {
+              "acao": "ajustar",
+              "demanda": "REQ-2026-043",
+              "versao": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

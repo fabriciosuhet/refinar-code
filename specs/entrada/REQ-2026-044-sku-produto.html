@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>REQ-2026-044 - Código SKU no Produto</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; color: #222; line-height: 1.5; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    h1 { color: #1b365d; border-bottom: 2px solid #1b365d; padding-bottom: 6px; }
+    h2 { color: #2c5282; margin-top: 20px; }
+    .meta { background: #f4f6f9; border: 1px solid #d9e2ec; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    .meta p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>REQ-2026-044 — Código SKU no Cadastro de Produto</h1>
+
+  <div class="meta">
+    <p><strong>Sistema:</strong> Gerenciador de Pedidos (.NET + Angular)</p>
+    <p><strong>Prioridade:</strong> Média</p>
+    <p><strong>Data:</strong> 21/12/2026</p>
+  </div>
+
+  <h2>1. Objetivo</h2>
+  <p>
+    Adicionar um código <strong>SKU</strong> opcional e único aos produtos para facilitar a identificação interna
+    no estoque e a busca na listagem de produtos.
+  </p>
+
+  <h2>2. Regras de Negócio</h2>
+  <ul>
+    <li><strong>RN01:</strong> O campo <code>Sku</code> é opcional (para não quebrar produtos já cadastrados).</li>
+    <li><strong>RN02:</strong> Quando informado, deve ter entre <strong>3 e 30 caracteres</strong>, ser normalizado em maiúsculas (<code>Trim().ToUpperInvariant()</code>) e aceitar apenas letras, números e hífen (<code>-</code>).</li>
+    <li><strong>RN03:</strong> Não podem existir dois produtos com o mesmo <code>Sku</code> (retornar HTTP 409 ou 400 com mensagem clara na criação/atualização).</li>
+    <li><strong>RN04:</strong> A busca da listagem de produtos (<code>GET /api/produto?query=...</code>) deve pesquisar tanto por <code>Nome</code> quanto por <code>Sku</code>.</li>
+  </ul>
+
+  <h2>3. Front-end</h2>
+  <ul>
+    <li>Incluir o campo opcional "SKU" no formulário de criação e edição de produto.</li>
+    <li>Exibir a coluna "SKU" na listagem de produtos (<code>product-list</code>).</li>
+  </ul>
+
+  <h2>4. Critérios de Aceite</h2>
+  <ul>
+    <li>Migration adicionando a coluna <code>Sku</code> (nullable, máx. 30) com índice único na tabela de produtos.</li>
+    <li>Criação e edição de produto aceitam e validam o SKU, bloqueando duplicados.</li>
+    <li>Busca por <code>query</code> na listagem encontra produtos pelo SKU.</li>
+    <li>Front-end atualizado (tipos, formulário e listagem).</li>
+    <li>Testes unitários cobrindo validação de formato e bloqueio de SKU duplicado.</li>
+  </ul>
+</body>
+</html>

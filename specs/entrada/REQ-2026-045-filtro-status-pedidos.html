@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>REQ-2026-045 - Filtro por Status na Listagem de Pedidos</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; color: #222; line-height: 1.5; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    h1 { color: #1b365d; border-bottom: 2px solid #1b365d; padding-bottom: 6px; }
+    h2 { color: #2c5282; margin-top: 18px; }
+    .meta { background: #f4f6f9; border: 1px solid #d9e2ec; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    .meta p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>REQ-2026-045 — Filtro por Status na Listagem de Pedidos</h1>
+
+  <div class="meta">
+    <p><strong>Sistema:</strong> Gerenciador de Pedidos (.NET + Angular)</p>
+    <p><strong>Prioridade:</strong> Baixa</p>
+    <p><strong>Data:</strong> 21/12/2026</p>
+  </div>
+
+  <h2>1. Objetivo</h2>
+  <p>
+    Permitir filtrar a listagem de pedidos (<code>GET /api/pedido</code>) por <strong>Status</strong>,
+    facilitando encontrar pedidos Pendentes, Processados, Concluídos, Cancelados ou Devolvidos.
+  </p>
+
+  <h2>2. Regras</h2>
+  <ul>
+    <li><strong>RN01:</strong> Adicionar parâmetro de query opcional <code>status</code> no endpoint <code>GET /api/pedido</code>.</li>
+    <li><strong>RN02:</strong> Quando <code>status</code> não for informado, manter o comportamento atual (retornar todos os status).</li>
+    <li><strong>RN03:</strong> O cache da listagem de pedidos deve considerar o filtro de <code>status</code> na chave para não misturar resultados.</li>
+  </ul>
+
+  <h2>3. Front-end</h2>
+  <ul>
+    <li>Adicionar um seletor (dropdown) de Status na tela de listagem de pedidos com opção "Todos" por padrão.</li>
+  </ul>
+
+  <h2>4. Critérios de Aceite</h2>
+  <ul>
+    <li><code>GET /api/pedido?status=Pendente</code> retorna apenas pedidos pendentes (respeitando paginação e escopo do cliente/admin).</li>
+    <li>Cache separado por status (sem colisão entre consultas filtradas e sem filtro).</li>
+    <li>Dropdown funcionando na tela de pedidos do front-end.</li>
+  </ul>
+</body>
+</html>

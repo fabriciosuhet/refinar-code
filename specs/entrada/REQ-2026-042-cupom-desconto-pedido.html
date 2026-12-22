@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>REQ-2026-042 - Cupom de Desconto em Pedidos</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; color: #222; line-height: 1.5; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    h1 { color: #1b365d; border-bottom: 2px solid #1b365d; padding-bottom: 8px; }
+    h2 { color: #2c5282; margin-top: 24px; }
+    .meta { background: #f4f6f9; border: 1px solid #d9e2ec; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
+    .meta p { margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { border: 1px solid #cbd5e0; padding: 8px 10px; text-align: left; }
+    th { background: #edf2f7; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #e2e8f0; }
+    .nota { background: #fffbea; border-left: 4px solid #d69e2e; padding: 10px 14px; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <h1>REQ-2026-042 — Cupom de Desconto em Pedidos</h1>
+
+  <div class="meta">
+    <p><strong>Sistema:</strong> Gerenciador de Pedidos (API .NET + Front Angular)</p>
+    <p><strong>Solicitante:</strong> Equipe de Produto / Comercial</p>
+    <p><strong>Prioridade:</strong> <span class="badge">Alta</span></p>
+    <p><strong>Data da Especificação:</strong> 21/12/2026</p>
+  </div>
+
+  <h2>1. Contexto e Objetivo</h2>
+  <p>
+    A área comercial precisa criar campanhas promocionais usando cupons de desconto aplicáveis na criação de pedidos.
+    Atualmente, o valor total do pedido é calculado apenas pela soma dos itens, sem suporte a descontos promocionais.
+  </p>
+  <p>
+    O objetivo é permitir que administradores cadastrem e gerenciem cupons de desconto, e que clientes (ou admins)
+    informem um código de cupom opcional ao criar um novo pedido, aplicando o desconto automaticamente no valor final.
+  </p>
+
+  <h2>2. Regras de Negócio</h2>
+  <ul>
+    <li><strong>RN01 — Cadastro de Cupom:</strong> Apenas usuários com perfil <em>Admin</em> podem criar, listar todos os cupons e inativar cupons.</li>
+    <li><strong>RN02 — Código Único:</strong> O código do cupom deve ser único (case-insensitive, armazenado em maiúsculas, ex.: <code>NATAL10</code>, <code>PROMO50</code>) e ter entre 3 e 30 caracteres alfanuméricos.</li>
+    <li><strong>RN03 — Tipos de Desconto:</strong> Um cupom pode ser do tipo:
+      <ul>
+        <li><strong>Percentual:</strong> desconto de 1% até 100% sobre o subtotal dos itens do pedido.</li>
+        <li><strong>Valor Fixo:</strong> desconto em reais (ex.: R$ 25,00). O valor total final do pedido nunca pode ficar negativo (mínimo R$ 0,00).</li>
+      </ul>
+    </li>
+    <li><strong>RN04 — Validade e Limite de Uso:</strong> Cada cupom deve possuir data de validade (expiração), flag de ativo/inativo, valor mínimo do pedido (opcional) e quantidade máxima de usos (opcional).</li>
+    <li><strong>RN05 — Aplicação no Pedido:</strong> Ao criar um pedido, o campo <code>codigoCupom</code> é opcional. Se informado, o sistema deve validar:
+      <ol>
+        <li>Cupom existe e está ativo;</li>
+        <li>Data atual é anterior ou igual à data de expiração;</li>
+        <li>Quantidade de usos atual é menor que o limite máximo (quando configurado);</li>
+        <li>Subtotal do pedido atende ao valor mínimo exigido pelo cupom (quando configurado).</li>
+      </ol>
+    </li>
+    <li><strong>RN06 — Registro Histórico no Pedido:</strong> O pedido deve guardar o código do cupom utilizado, o valor do desconto aplicado e o subtotal/total final, garantindo que alterações futuras ou inativação do cupom não alterem pedidos já criados.</li>
+    <li><strong>RN07 — Incremento de Uso:</strong> Ao criar o pedido com sucesso utilizando um cupom válido, a contagem de usos do cupom deve ser incrementada em 1 dentro da mesma transação.</li>
+  </ul>
+
+  <h2>3. Dados do Cupom</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Campo</th>
+        <th>Tipo Esperado</th>
+        <th>Obrigatório</th>
+        <th>Observação</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Codigo</td>
+        <td>Texto (máx. 30)</td>
+        <td>Sim</td>
+        <td>Único, salvo em maiúsculas</td>
+      </tr>
+      <tr>
+        <td>TipoDesconto</td>
+        <td>Percentual | ValorFixo</td>
+        <td>Sim</td>
+        <td>Define a regra de cálculo</td>
+      </tr>
+      <tr>
+        <td>ValorDesconto</td>
+        <td>Decimal (18,2)</td>
+        <td>Sim</td>
+        <td>Se Percentual, entre 1 e 100; se ValorFixo, maior que 0</td>
+      </tr>
+      <tr>
+        <td>ValorMinimoPedido</td>
+        <td>Decimal (18,2)</td>
+        <td>Não</td>
+        <td>Subtotal mínimo dos itens para aceitar o cupom</td>
+      </tr>
+      <tr>
+        <td>DataExpiracao</td>
+        <td>DateTime (UTC)</td>
+        <td>Sim</td>
+        <td>Deve ser futura no momento do cadastro</td>
+      </tr>
+      <tr>
+        <td>LimiteUsos</td>
+        <td>Inteiro</td>
+        <td>Não</td>
+        <td>Se nulo, uso ilimitado</td>
+      </tr>
+      <tr>
+        <td>QuantidadeUsos</td>
+        <td>Inteiro</td>
+        <td>Sim (padrão 0)</td>
+        <td>Incrementado a cada pedido criado com o cupom</td>
+      </tr>
+      <tr>
+        <td>Ativo</td>
+        <td>Booleano</td>
+        <td>Sim (padrão true)</td>
+        <td>Permite desativar o cupom sem excluí-lo</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Impacto Esperado nas Telas (Front-end)</h2>
+  <ul>
+    <li><strong>Admin — Gestão de Cupons:</strong> Nova tela para listar cupons (código, tipo, valor, validade, usos, status), criar novo cupom e ativar/inativar cupom existente.</li>
+    <li><strong>Criação de Pedido:</strong> Adicionar campo opcional "Cupom de Desconto" com botão "Validar/Aplicar" ou envio direto no cadastro do pedido, exibindo subtotal, desconto aplicado e total final.</li>
+    <li><strong>Detalhe / Listagem de Pedidos:</strong> Exibir o código do cupom e o valor do desconto quando o pedido possuir cupom aplicado.</li>
+  </ul>
+
+  <div class="nota">
+    <strong>Observações da Equipe de Projeto (pontos para alinhamento técnico):</strong>
+    <ul>
+      <li>Quando um pedido que usou cupom for <strong>cancelado</strong> ou <strong>devolvido</strong>, ainda não definimos se o uso do cupom deve ser estornado automaticamente. Validar com o time técnico/produto.</li>
+      <li>Verificar se o relatório de vendas existente (<code>GET /api/pedido/relatorio</code>) precisa exibir a coluna de desconto nesta entrega ou em uma fase 2.</li>
+    </ul>
+  </div>
+
+  <h2>5. Critérios de Aceite</h2>
+  <ul>
+    <li>Admin consegue cadastrar cupom percentual e de valor fixo, listar e inativar cupons.</li>
+    <li>Usuário não-admin recebe erro 403 ao tentar cadastrar ou inativar cupom.</li>
+    <li>Pedido criado com cupom válido calcula corretamente o desconto, salva os valores no banco e incrementa o contador de usos.</li>
+    <li>Pedido com cupom inexistente, inativo, expirado, esgotado ou abaixo do valor mínimo retorna erro claro (HTTP 400) sem criar o pedido.</li>
+    <li>Consultas de pedido (<code>GET /api/pedido</code> e <code>GET /api/pedido/{id}</code>) retornam as informações do desconto aplicado.</li>
+    <li>Testes unitários cobrindo regras de domínio do cupom e criação de pedido com/sem cupom passando 100%.</li>
+  </ul>
+</body>
+</html>

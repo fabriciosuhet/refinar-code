@@ -1,0 +1,54 @@
+REFINAMENTO TÉCNICO PARA APROVAÇÃO
+REQ-2026-042: Cupom de Desconto em Pedidos (versão 2, ajustada com base no feedback, prioridade alta)
+
+MUDANÇAS NA VERSÃO 2
+O faturamento passa a ser bruto, sem descontar o cupom (D3). A TASK-09 foi reescrita e as TASK-16 e TASK-17 ganharam testes de faturamento bruto com cupom.
+
+O QUE FOI PEDIDO
+Admins cadastram, listam e inativam cupons percentuais ou de valor fixo. Na criação do pedido, um código opcional aplica o desconto, grava os valores no pedido e soma 1 uso na mesma transação.
+
+DECISÕES QUE VOCÊ CONFIRMA AO APROVAR
+D1. Uso do cupom: cancelar o pedido devolve o uso, inclusive no cancelamento automático por falta de estoque. Devolução e exclusão não devolvem.
+D2. Relatório de vendas: a coluna de desconto fica para a fase 2.
+D3. Faturamento: dashboard e relatório de vendas usam o valor bruto, sem descontar o cupom. As telas de pedido mostram o total com desconto.
+D4. Validade: o cupom vale até 23:59:59 (Brasília) do dia da expiração.
+D5. Limite por cliente: não haverá, apenas o limite total de usos.
+
+PONTOS DE ATENÇÃO
+• O total do pedido hoje não é gravado no banco. A migration preenche os pedidos antigos e roda sozinha ao subir a API: fazer backup antes do deploy.
+• O limite de usos será controlado por um UPDATE atômico, para pedidos simultâneos não ultrapassarem o limite.
+• O dashboard já é bruto, mas o relatório soma o total do pedido, que passará a ter o desconto. Sem a TASK-09, os dois mostrariam faturamentos diferentes.
+
+TASKS EM ORDEM DE EXECUÇÃO
+```
+Banco de dados (SQL)
+TASK-01 [GerenciadorDePedidos] Criar tabela Cupons (depende de: nenhuma)
+TASK-02 [GerenciadorDePedidos] Gravar subtotal, desconto, total e cupom em Pedidos (depende de: 01)
+
+Back-end (.NET)
+TASK-03 [GerenciadorDePedidos] Regras de domínio do cupom e aplicação no pedido (depende de: 01, 02)
+TASK-04 [GerenciadorDePedidos] Repositório de cupons com uso atômico (depende de: 01)
+TASK-05 [GerenciadorDePedidos] Casos de uso de gestão de cupons (depende de: 03, 04)
+TASK-06 [GerenciadorDePedidos] Criar pedido com cupom (depende de: 03, 04)
+TASK-07 [GerenciadorDePedidos] Simular desconto antes de criar o pedido (depende de: 03, 04)
+TASK-08 [GerenciadorDePedidos] Devolver uso do cupom no cancelamento (depende de: 04, 06)
+TASK-09 [GerenciadorDePedidos] Faturamento bruto no dashboard e relatório (depende de: 02)
+TASK-10 [GerenciadorDePedidos] Endpoints de cupom (depende de: 05, 07)
+TASK-11 [GerenciadorDePedidos] Desconto nas respostas de pedido (depende de: 02)
+
+Front-end (Angular)
+TASK-12 [GerenciadorDePedidosFront] Models e service de cupons, contratos de pedido (depende de: 10, 11)
+TASK-13 [GerenciadorDePedidosFront] Tela de gestão de cupons (depende de: 12)
+TASK-14 [GerenciadorDePedidosFront] Cupom na criação de pedido (depende de: 06, 12)
+TASK-15 [GerenciadorDePedidosFront] Desconto no detalhe e na listagem (depende de: 12)
+
+Testes
+TASK-16 [GerenciadorDePedidos] Testes unitários do back-end (depende de: 03 a 09)
+TASK-17 [GerenciadorDePedidos] Testes E2E e concorrência em MySQL (depende de: 06, 08 a 11)
+TASK-18 [GerenciadorDePedidosFront] Testes do front-end (depende de: 13, 14, 15)
+```
+
+Os locais exatos de alteração e os critérios de aceite estão no arquivo REQ-2026-042-cupom-desconto-pedido.md, em anexo.
+
+VOCÊ CONCORDA COM ESSE REFINAMENTO TÉCNICO?
+Responda "Sim, aprovar" ou "Não, precisa de ajuste:" seguido do que deve mudar.

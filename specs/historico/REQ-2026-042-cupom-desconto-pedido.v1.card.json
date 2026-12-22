@@ -1,0 +1,279 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "msteams": { "width": "Full" },
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Refinamento técnico para aprovação",
+      "size": "Small",
+      "isSubtle": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "REQ-2026-042: Cupom de Desconto em Pedidos",
+      "size": "Large",
+      "weight": "Bolder",
+      "spacing": "None",
+      "wrap": true
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Versão", "value": "1" },
+        { "title": "Prioridade", "value": "Alta" },
+        { "title": "Solicitante", "value": "Equipe de Produto / Comercial" },
+        { "title": "Escopo", "value": "18 tasks: 2 SQL, 9 .NET, 4 Front, 3 Testes" }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "O que foi pedido",
+      "weight": "Bolder",
+      "separator": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Admins cadastram, listam e inativam cupons percentuais ou de valor fixo. Na criação do pedido, um código opcional aplica o desconto, grava os valores no pedido e soma 1 uso na mesma transação.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Decisões que você confirma ao aprovar",
+      "weight": "Bolder",
+      "separator": true,
+      "wrap": true
+    },
+    {
+      "type": "Container",
+      "style": "warning",
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "**D1. Uso do cupom:** cancelar o pedido devolve o uso, inclusive no cancelamento automático por falta de estoque. Devolução e exclusão não devolvem.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D2. Relatório de vendas:** a coluna de desconto fica para a fase 2.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D3. Faturamento:** dashboard e relatório passam a considerar o valor com desconto.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D4. Validade:** o cupom vale até 23:59:59 (Brasília) do dia da expiração.",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "**D5. Limite por cliente:** não haverá, apenas o limite total de usos.",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Pontos de atenção no código",
+      "weight": "Bolder",
+      "separator": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "- O total do pedido hoje não é gravado no banco. A migration preenche os pedidos antigos e roda sozinha ao subir a API: fazer backup antes do deploy.\n- O limite de usos será controlado por um UPDATE atômico, para pedidos simultâneos não ultrapassarem o limite.\n- O dashboard soma os itens e ignoraria o desconto sem a TASK-09.",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Tasks em ordem de execução",
+      "weight": "Bolder",
+      "separator": true,
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Banco de dados (SQL)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-01** Criar tabela Cupons\n\nDepende de: nenhuma\n\nOnde: Cupom.cs, CupomConfiguration.cs, GerenciadorDePedidosDbContext.cs, migration AddCupons",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-02** Gravar subtotal, desconto, total e cupom em Pedidos\n\nDepende de: 01\n\nOnde: Pedido.cs, PedidoConfiguration.cs, migration AddDescontoPedido",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Back-end (.NET)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-03** Regras de domínio do cupom e aplicação no pedido\n\nDepende de: 01, 02\n\nOnde: Cupom.cs, Pedido.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-04** Repositório de cupons com uso atômico\n\nDepende de: 01\n\nOnde: ICupomRepository.cs, CupomRepository.cs, ServicesCollectionExtensions.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-05** Casos de uso de gestão de cupons\n\nDepende de: 03, 04\n\nOnde: Commands CreateCupom, InativarCupom e ReativarCupom, Query GetAllCupons, GlobalExceptionHandler.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-06** Criar pedido com cupom\n\nDepende de: 03, 04\n\nOnde: CreatePedidoCommand.cs, CreatePedidoCommandHandler.cs, CreatePedidoCommandValidator.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-07** Simular desconto antes de criar o pedido\n\nDepende de: 03, 04\n\nOnde: Query SimularCupom",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-08** Devolver uso do cupom no cancelamento (D1)\n\nDepende de: 04, 06\n\nOnde: CancelarPedidoCommandHandler.cs, ProcessarPedidoCommandHandler.cs, PedidoConfiguration.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-09** Faturamento líquido no dashboard e relatório (D3)\n\nDepende de: 02\n\nOnde: PedidoRepository.GetDashboardStatsAsync, ExportarRelatorioVendasQueryHandler.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-10** Endpoints de cupom\n\nDepende de: 05, 07\n\nOnde: CupomController.cs (/api/cupom)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-11** Desconto nas respostas de pedido\n\nDepende de: 02\n\nOnde: PedidoResponseDTO.cs, PedidoViewModel.cs, PedidoStatusAtualizadoDTO.cs, PedidoMappingExtensions.cs, GetAllPedidosQueryHandler.cs, 5 handlers de pedido",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Front-end (Angular)**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-12** Models e service de cupons, contratos de pedido\n\nDepende de: 10, 11\n\nOnde: features/coupons (models, services), order.model.ts",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-13** Tela de gestão de cupons\n\nDepende de: 12\n\nOnde: features/coupons (pages, components), app.routes.ts, shell.component.html",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-14** Cupom na criação de pedido\n\nDepende de: 06, 12\n\nOnde: order-create.component (ts, html)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-15** Desconto no detalhe e na listagem\n\nDepende de: 12\n\nOnde: order-detail-modal.component.html, order-list.component (ts, html)",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**Testes e validação**",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-16** Testes unitários do back-end\n\nDepende de: 03 a 09\n\nOnde: GerenciadorDePedidos.UnitTests",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-17** Testes E2E e concorrência em MySQL\n\nDepende de: 06, 08 a 11\n\nOnde: CupomE2ETests.cs, PedidoE2ETests.cs",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "**TASK-18** Testes do front-end\n\nDepende de: 13, 14, 15\n\nOnde: arquivos .spec.ts de features/coupons e features/orders",
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Você concorda com esse refinamento técnico?",
+      "weight": "Bolder",
+      "size": "Medium",
+      "separator": true,
+      "wrap": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Sim, aprovar",
+      "style": "positive",
+      "data": {
+        "acao": "aprovar",
+        "demanda": "REQ-2026-042",
+        "versao": 1
+      }
+    },
+    {
+      "type": "Action.ShowCard",
+      "title": "Não, precisa de ajuste",
+      "card": {
+        "type": "AdaptiveCard",
+        "body": [
+          {
+            "type": "Input.Text",
+            "id": "feedback",
+            "label": "O que precisa mudar?",
+            "placeholder": "Ex.: D1: devolução também devolve o uso. TASK-04: usar a coluna Versao em vez do UPDATE atômico.",
+            "isMultiline": true,
+            "isRequired": true,
+            "errorMessage": "Descreva o ajuste necessário.",
+            "maxLength": 4000
+          }
+        ],
+        "actions": [
+          {
+            "type": "Action.Submit",
+            "title": "Enviar ajuste",
+            "data": {
+              "acao": "ajustar",
+              "demanda": "REQ-2026-042",
+              "versao": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
